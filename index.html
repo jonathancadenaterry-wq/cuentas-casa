@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F6E8C">
-<meta name="app-version" content="12">
+<meta name="app-version" content="13">
 <meta name="description" content="Gastos e ingresos de la casa, entre dos celulares">
 <title>Cuentas de la casa</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -591,6 +591,15 @@ button{cursor:pointer}
         <div class="topes" id="aTopes"></div>
       </div>
     </details>
+    <div class="campo">
+      <span class="lbl">Apariencia</span>
+      <div class="seg" role="group" aria-label="Apariencia" id="aApariencia">
+        <button type="button" data-ap="auto" aria-pressed="true">Automático</button>
+        <button type="button" data-ap="claro" aria-pressed="false">Claro</button>
+        <button type="button" data-ap="oscuro" aria-pressed="false">Oscuro</button>
+      </div>
+      <p class="ayuda">«Automático» sigue al celular. Se aplica al instante y solo en este celular.</p>
+    </div>
     <label class="check"><input type="checkbox" id="aVoz"> Anotar con la voz (botón de micrófono)</label>
     <p class="ayuda" style="margin-top:-6px">Se aplica al instante y solo en este celular. Si no te funciona bien, desactívalo.</p>
     <div class="error" id="aErr" role="alert"></div>
@@ -812,7 +821,7 @@ button{cursor:pointer}
 
 <div id="toast" hidden></div>
 
-<script src="voz.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="voz.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

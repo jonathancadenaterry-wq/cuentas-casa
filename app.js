@@ -9,7 +9,7 @@ const DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sáb
 const fmt = new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
 const money = c => (c<0 ? '−' : '')+fmt.format(Math.abs(c||0)/100);
 const APP = 'cuentas-casa';
-const VERSION_APP = '12';
+const VERSION_APP = '13';
 const CLAVE = 'cuentas_casa_v1';
 
 const CATS = {
@@ -1535,6 +1535,20 @@ function aplicarTema(quien){
   if(m) m.setAttribute('content', rosa ? '#C93F74' : '#0F6E8C');
 }
 
+// ---------- Apariencia: claro u oscuro aunque el celular diga otra cosa ----------
+function aplicarApariencia(){
+  const ap = E.apariencia==='claro' || E.apariencia==='oscuro' ? E.apariencia : 'auto';
+  if(ap==='claro') document.documentElement.dataset.theme = 'light';
+  else if(ap==='oscuro') document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  document.querySelectorAll('#aApariencia [data-ap]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.ap===ap)));
+}
+$('#aApariencia').addEventListener('click', e=>{
+  const b = e.target.closest('[data-ap]'); if(!b) return;
+  E.apariencia = b.dataset.ap; guardar(); aplicarApariencia();
+  toast(b.dataset.ap==='claro' ? 'Modo claro activado' : b.dataset.ap==='oscuro' ? 'Modo oscuro activado' : 'La app sigue el modo del celular');
+});
+
 // ---------- Arranque ----------
 cargar();
 if(!almacenamientoOk) aviso('Este navegador no deja guardar datos. Abre la app en Chrome, fuera del modo incógnito.', true);
@@ -1542,6 +1556,7 @@ render();
 aplicarTab();
 aplicarVoz();
 aplicarTema();
+aplicarApariencia();
 pedirPersistencia();
 if(E.yo===null) abrirInicio();
 revisarCompartido();
