@@ -9,7 +9,7 @@ const DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sáb
 const fmt = new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
 const money = c => (c<0 ? '−' : '')+fmt.format(Math.abs(c||0)/100);
 const APP = 'cuentas-casa';
-const VERSION_APP = '13';
+const VERSION_APP = '14';
 const CLAVE = 'cuentas_casa_v1';
 
 const CATS = {
@@ -1481,7 +1481,7 @@ aplicarVoz();
 async function actualizarApp(){
   try{
     const ks = await caches.keys();
-    await Promise.all(ks.filter(k=>k!=='cc-compartido').map(k=>caches.delete(k)));
+    await Promise.all(ks.filter(k=>k.startsWith('cc-') && k!=='cc-compartido').map(k=>caches.delete(k)));
     if(navigator.serviceWorker){ const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.update().catch(()=>{}))); }
   }catch(e){}
   location.reload();

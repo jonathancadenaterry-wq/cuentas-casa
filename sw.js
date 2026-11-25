@@ -1,9 +1,9 @@
-/* Guarda la app en el celular para que abra sin internet,
+/* Guarda la app en el celular para que abra sin internet (solo toca sus propias copias, las que empiezan con «cc-»),
    y recibe el archivo que se comparte desde WhatsApp.
    Con internet siempre trae la versión nueva (pantalla y programa juntos);
    sin internet, o si la red tarda más de 4 segundos, usa la copia guardada. */
-const VERSION = 'cc-v13';
-const ARCHIVOS = ['./', './index.html', './voz.js?v=13', './app.js?v=13', './manifest.webmanifest', './icono-192.png', './icono-512.png'];
+const VERSION = 'cc-v14';
+const ARCHIVOS = ['./', './index.html', './voz.js?v=14', './app.js?v=14', './manifest.webmanifest', './icono-192.png', './icono-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION)
@@ -12,7 +12,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(
-    ks.filter(k => k !== VERSION && k !== 'cc-compartido').map(k => caches.delete(k))
+    ks.filter(k => k.startsWith('cc-') && k !== VERSION && k !== 'cc-compartido').map(k => caches.delete(k))
   )).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
