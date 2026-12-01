@@ -9,10 +9,10 @@ const DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sáb
 const fmt = new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
 const money = c => (c<0 ? '−' : '')+fmt.format(Math.abs(c||0)/100);
 const APP = 'cuentas-casa';
-const VERSION_APP = '15';
+const VERSION_APP = '16';
 const CLAVE = 'cuentas_casa_v1';
 
-const CATS = {
+const CATS_BASE = {
   gasto:[
     {id:'comida',n:'Comida y mercado',c:'#D9822B'},
     {id:'servicios',n:'Luz, agua, internet',c:'#2F80C9'},
@@ -35,7 +35,19 @@ const CATS = {
     {id:'otros_in',n:'Otros',c:'#7D8A96'}
   ]
 };
-const catInfo = (tipo,id) => (CATS[tipo]||[]).find(c=>c.id===id) || {n:'Otros',c:'#7D8A96'};
+// Categorías: las de fábrica + las que agregan ustedes (E.cats). Quitar una solo la esconde:
+// lo ya anotado con ella conserva su nombre. «Otros» siempre existe y va al final.
+const OTROS = {gasto:'otros', ingreso:'otros_in'};
+function todasCats(tipo){
+  const extra = (typeof E!=='undefined' && E.cats) ? E.cats : {};
+  const base = (CATS_BASE[tipo]||[]).filter(c=>c.id!==OTROS[tipo]).map(c=>{ const o = extra[c.id]; return {id:c.id, n:c.n, c:c.c, base:true, oculta:!!(o && o.base && o.oculta)}; });
+  const mias = Object.values(extra).filter(c=>!c.base && c.tipo===tipo).sort((a,b)=>(a.creado||0)-(b.creado||0)).map(c=>({id:c.id, n:c.n, c:c.c, base:false, oculta:!!c.oculta}));
+  const o = (CATS_BASE[tipo]||[]).find(c=>c.id===OTROS[tipo]);
+  return base.concat(mias, o ? [{id:o.id, n:o.n, c:o.c, base:true, oculta:false, fija:true}] : []);
+}
+const catsDe = (tipo, incluir) => todasCats(tipo).filter(c=>!c.oculta || c.id===incluir);
+const catInfo = (tipo,id) => todasCats(tipo).find(c=>c.id===id) || {n:'Otros',c:'#7D8A96'};
+const esCat = (tipo,id) => todasCats(tipo).some(c=>c.id===id);
 
 const pad = n => String(n).padStart(2,'0');
 const ym = d => d.getFullYear()+'-'+pad(d.getMonth()+1);
@@ -103,6 +115,7 @@ let E = {
   predCfg:{metas:{}},          // "0" -> {min, mod}
   cursos:{},                   // id -> curso bíblico (de una persona: quien)
   fijos:{},                    // id -> gasto fijo del mes (luz, agua…); cada pago queda ligado con fijoId
+  cats:{},                     // categorías agregadas por ustedes, y las de fábrica que quitaron
   tab:'cuentas'
 };
 let almacenamientoOk = true;
@@ -119,6 +132,7 @@ function cargar(){
   if(!E.predCfg || typeof E.predCfg!=='object' || !E.predCfg.metas) E.predCfg = {metas:{}};
   if(!E.cursos || typeof E.cursos!=='object') E.cursos = {};
   if(!E.fijos || typeof E.fijos!=='object') E.fijos = {};
+  if(!E.cats || typeof E.cats!=='object') E.cats = {};
   // Personalización de la casa (una sola vez): gastos fijos y tope de comida.
   // Con fecha de cambio muy antigua, para que cualquier ajuste hecho en un celular gane al juntar datos.
   if(!E.preset10){
@@ -159,7 +173,7 @@ function limpiarMov(v){
   const monto = Math.round(Number(v.monto));
   return {
     id:v.id, tipo, monto: isFinite(monto)&&monto>=0 ? monto : 0,
-    cat: String(v.cat||'otros').slice(0,30), nota: String(v.nota||'').slice(0,80),
+    cat: String(v.cat||'otros').slice(0,40), nota: String(v.nota||'').slice(0,80),
     fecha: fecha || '2000-01-01', mes: (fecha||'2000-01-01').slice(0,7),
     estado: v.estado==='previsto' ? 'previsto' : 'hecho',
     quien: v.quien===1 ? 1 : 0, fijo: !!v.fijo, de: v.de ? String(v.de).slice(0,80) : null,
@@ -381,7 +395,7 @@ function abrirEditorFijos(){
   $('#veloFijos').hidden = false;
 }
 function pintarEditorFijos(){
-  const opts = sel => CATS.gasto.map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.n)+'</option>').join('');
+  const opts = sel => catsDe('gasto', sel).map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.n)+'</option>').join('');
   $('#fxLista').innerHTML = fxFilas.map((f,i)=>'<div class="fx'+(f.quitar?' quitado':'')+'" data-i="'+i+'">'+
     '<label class="full">Nombre<input type="text" data-k="nombre" maxlength="40" value="'+esc(f.nombre)+'"></label>'+
     '<label>Monto aprox. (opcional)<input type="text" inputmode="decimal" data-k="monto" placeholder="Sin monto" value="'+(f.monto?montoTexto(f.monto):'')+'"></label>'+
@@ -561,14 +575,19 @@ function pintarSeg(cont, labels, sel, onPick){
 // ---------- Formulario de movimiento ----------
 let fTipo='gasto', fCat=null, fEstado='hecho', fQuien=0, editando=null, confirmarBorrar=false, fFijoId=null;
 function pintarCats(){
-  $('#fCats').innerHTML = CATS[fTipo].map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===fCat)+'" data-c="'+c.id+'"><i style="background:'+c.c+'"></i>'+esc(c.n)+'</button>').join('');
+  $('#fCats').innerHTML = catsDe(fTipo, fCat).map(c=>'<button type="button" class="chip" aria-pressed="'+(c.id===fCat)+'" data-c="'+esc(c.id)+'"><i style="background:'+c.c+'"></i>'+esc(c.n)+'</button>').join('')+
+    '<button type="button" class="chip nueva" id="fNuevaCat">+ Otra categoría</button>';
 }
-$('#fCats').addEventListener('click', e=>{ const b=e.target.closest('.chip'); if(!b) return; fCat=b.dataset.c; pintarCats(); });
+$('#fCats').addEventListener('click', e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  if(b.id==='fNuevaCat'){ abrirCategorias(fTipo, true); return; }
+  fCat=b.dataset.c; pintarCats();
+});
 function setTipo(t){
   fTipo=t;
   $('#tGasto').setAttribute('aria-pressed', t==='gasto');
   $('#tIngreso').setAttribute('aria-pressed', t==='ingreso');
-  if(!CATS[t].some(c=>c.id===fCat)) fCat=null;
+  if(!catsDe(t, fCat).some(c=>c.id===fCat)) fCat=null;
   $('#formTit').textContent = (editando?'Editar ':'Nuevo ')+(t==='gasto'?'gasto':'ingreso');
   $('#fNota').placeholder = t==='gasto' ? 'Ej.: planilla de luz' : 'Ej.: sueldo de noviembre';
   $('#ePrev').textContent = t==='gasto' ? 'No, falta pagar' : 'No, falta cobrar';
@@ -701,7 +720,7 @@ function nombreArchivo(){
 function paquete(){
   return {app:APP, v:1, de:nombre(E.yo||0), quien:E.yo, dispositivo:E.dispositivo, generado:new Date().toISOString(),
     config:E.config, movs:Object.values(E.movs),
-    pred:Object.values(E.pred), predMes:E.predMes, predCfg:E.predCfg, cursos:Object.values(E.cursos), fijos:Object.values(E.fijos)};
+    pred:Object.values(E.pred), predMes:E.predMes, predCfg:E.predCfg, cursos:Object.values(E.cursos), fijos:Object.values(E.fijos), cats:Object.values(E.cats)};
 }
 function descargar(texto, nombreA){
   const url = URL.createObjectURL(new Blob([texto],{type:'text/plain'}));
@@ -804,7 +823,7 @@ $('#archivo').addEventListener('change', async ()=>{
 
 function limpiarTopes(t){
   const r = {};
-  if(t && typeof t==='object') for(const c of CATS.gasto){ const v=Math.round(Number(t[c.id])); if(v>0 && isFinite(v)) r[c.id]=v; }
+  if(t && typeof t==='object') for(const c of todasCats('gasto')){ const v=Math.round(Number(t[c.id])); if(v>0 && isFinite(v)) r[c.id]=v; }
   return r;
 }
 function limpiarPred(v){
@@ -822,10 +841,19 @@ function limpiarCurso(v){
     fechas:Array.isArray(v.fechas) ? v.fechas.filter(f=>/^\d{4}-\d{2}-\d{2}$/.test(f)).slice(-120) : [],
     creado:Number(v.creado)||0, mod:Number(v.mod)||0, borrado:!!v.borrado};
 }
+function limpiarCat(v){
+  if(!v || typeof v!=='object' || typeof v.id!=='string' || !v.id || v.id.length>80) return null;
+  const tipo = v.tipo==='ingreso' ? 'ingreso' : 'gasto';
+  if(v.id===OTROS[tipo]) return null;
+  if((CATS_BASE[tipo]||[]).some(c=>c.id===v.id)) return {id:v.id, tipo, base:true, oculta:!!v.oculta, mod:Number(v.mod)||0};
+  if(!/^c-/.test(v.id) || v.id.length>30) return null;
+  const n = String(v.n||'').replace(/\s+/g,' ').trim().slice(0,30); if(!n) return null;
+  return {id:v.id, tipo, n, c:/^#[0-9A-Fa-f]{6}$/.test(v.c) ? v.c : '#7D8A96', oculta:!!v.oculta, creado:Number(v.creado)||0, mod:Number(v.mod)||0};
+}
 function limpiarFijo(v){
   if(!v || typeof v!=='object' || typeof v.id!=='string' || !v.id || v.id.length>80) return null;
   const n = (x,max)=> Math.max(0, Math.min(max, Math.round(Number(x))||0));
-  return {id:v.id, nombre:String(v.nombre||'').slice(0,40)||'Gasto fijo', cat:CATS.gasto.some(c=>c.id===v.cat)?v.cat:'otros',
+  return {id:v.id, nombre:String(v.nombre||'').slice(0,40)||'Gasto fijo', cat:esCat('gasto',v.cat)?v.cat:'otros',
     monto:n(v.monto,100000000), dia:n(v.dia,31), varios:!!v.varios, orden:Number(v.orden)||0, mod:Number(v.mod)||0, borrado:!!v.borrado};
 }
 function importarTexto(texto, op){
@@ -834,6 +862,13 @@ function importarTexto(texto, op){
   try{ p = JSON.parse(texto); }catch(e){ toast('Ese archivo no es de Cuentas de la casa.'); return false; }
   if(!p || p.app!==APP || !Array.isArray(p.movs)){ toast('Ese archivo no es de Cuentas de la casa.'); return false; }
   if(!op.restaurar && p.dispositivo && p.dispositivo===E.dispositivo){ toast('Ese archivo salió de este mismo celular. Para recuperar una copia tuya, usa ⚙ Ajustes → Restaurar copia.'); return false; }
+  // Primero las categorías, para que los topes y gastos fijos que las usan no se pierdan
+  let catCambios = 0;
+  if(Array.isArray(p.cats)) for(const crudo of p.cats){
+    const v = limpiarCat(crudo); if(!v) continue;
+    const loc = E.cats[v.id];
+    if(!loc || v.mod > (loc.mod||0)){ E.cats[v.id] = v; catCambios++; }
+  }
   let nuevos=0, cambiados=0, borrados=0;
   for(const crudo of p.movs){
     const v = limpiarMov(crudo); if(!v) continue;
@@ -899,6 +934,7 @@ function importarTexto(texto, op){
   if(pNuevos || pCambios) msj.push('Predicación: '+[pNuevos?pNuevos+(pNuevos===1?' registro nuevo':' registros nuevos'):'', pCambios?pCambios+(pCambios===1?' cambio':' cambios'):''].filter(Boolean).join(', '));
   if(cNuevos || cCambios) msj.push('Cursos bíblicos: '+[cNuevos?cNuevos+(cNuevos===1?' nuevo':' nuevos'):'', cCambios?cCambios+(cCambios===1?' actualizado':' actualizados'):''].filter(Boolean).join(', '));
   if(fjCambios) msj.push('Gastos fijos: '+fjCambios+(fjCambios===1?' cambio':' cambios'));
+  if(catCambios) msj.push('Categorías: '+catCambios+(catCambios===1?' cambio':' cambios'));
   if(op.restaurar) toast(msj.length ? 'Copia restaurada. '+msj.join('. ')+'.' : 'La copia no tenía nada que no estuviera ya en la app.');
   else toast(msj.length ? 'Datos juntados. '+msj.join('. ')+'.' : 'Ya estaban al día. No había nada nuevo.');
   return true;
@@ -941,6 +977,79 @@ $('#formInicio').addEventListener('submit', e=>{
   $('#veloInicio').hidden = true; render();
 });
 
+// ---------- Categorías: agregar y quitar ----------
+const COLORES = ['#D9822B','#2F80C9','#7A5BC4','#5E8C3A','#D0457A','#1F9E9A','#C0392B','#8D6E63','#E0609A','#476A8A'];
+let ctTipo = 'gasto', ctColor = COLORES[0], ctDesdeForm = false, ctQuitar = null, ctQuitarT = 0;
+function abrirCategorias(tipo, desdeForm){
+  ctTipo = tipo==='ingreso' ? 'ingreso' : 'gasto'; ctDesdeForm = !!desdeForm; ctQuitar = null;
+  $('#ctNombre').value = ''; $('#ctErr').textContent = '';
+  const usados = new Set(todasCats(ctTipo).map(c=>c.c));
+  ctColor = COLORES.find(c=>!usados.has(c)) || COLORES[0];
+  pintarCategorias();
+  $('#veloCats').hidden = false;
+}
+function pintarCategorias(){
+  pintarSeg($('#ctTipo'), ['Gastos','Ingresos'], ctTipo==='gasto'?0:1, i=>{ ctTipo = i ? 'ingreso' : 'gasto'; ctQuitar = null; $('#ctErr').textContent=''; pintarCategorias(); });
+  const todas = todasCats(ctTipo), vis = todas.filter(c=>!c.oculta), ocu = todas.filter(c=>c.oculta);
+  $('#ctLista').innerHTML = vis.map(c=>'<div class="ct-fila"><i style="background:'+c.c+'"></i><span>'+esc(c.n)+'</span>'+
+    (c.fija ? '<small>Siempre está</small>' : '<button type="button" data-quitar="'+esc(c.id)+'"'+(ctQuitar===c.id?' class="seguro"':'')+'>'+(ctQuitar===c.id?'¿Quitar? Toca otra vez':'Quitar')+'</button>')+'</div>').join('');
+  $('#ctQuitadas').hidden = !ocu.length;
+  $('#ctQuitadasN').textContent = ocu.length;
+  $('#ctQuitadasLista').innerHTML = ocu.map(c=>'<div class="ct-fila quitada"><i style="background:'+c.c+'"></i><span>'+esc(c.n)+'</span><button type="button" data-poner="'+esc(c.id)+'">Volver a poner</button></div>').join('');
+  $('#ctColores').innerHTML = COLORES.map(c=>'<button type="button" data-color="'+c+'" style="background:'+c+'" aria-label="Color" aria-pressed="'+(c===ctColor)+'"></button>').join('');
+  $('#ctNombre').placeholder = ctTipo==='gasto' ? 'Ej.: Mascotas' : 'Ej.: Clases particulares';
+}
+function cambiarCat(id, cambios){
+  const base = (CATS_BASE[ctTipo]||[]).some(c=>c.id===id);
+  const ant = E.cats[id] || (base ? {id, tipo:ctTipo, base:true, oculta:false} : null);
+  if(!ant) return;
+  E.cats[id] = Object.assign({}, ant, cambios, {mod:ahora()});
+  guardar(); pintarCategorias(); render();
+  if(!$('#veloMov').hidden) pintarCats();
+}
+$('#ctColores').addEventListener('click', e=>{ const b=e.target.closest('[data-color]'); if(!b) return; ctColor=b.dataset.color; pintarCategorias(); });
+$('#veloCats').addEventListener('click', e=>{
+  if(e.target.id==='veloCats'){ $('#veloCats').hidden = true; return; }
+  const q = e.target.closest('[data-quitar]');
+  if(q){
+    const id = q.dataset.quitar;
+    if(ctQuitar===id && Date.now()-ctQuitarT < 6000){
+      const n = catInfo(ctTipo,id).n; ctQuitar = null;
+      if(fCat===id) fCat = null;
+      cambiarCat(id, {oculta:true}); toast('«'+n+'» quitada. Lo ya anotado no se borra.');
+    } else { ctQuitar = id; ctQuitarT = Date.now(); pintarCategorias(); }
+    return;
+  }
+  const pn = e.target.closest('[data-poner]');
+  if(pn){ cambiarCat(pn.dataset.poner, {oculta:false}); toast('«'+catInfo(ctTipo,pn.dataset.poner).n+'» volvió a la lista'); }
+});
+function agregarCategoria(){
+  const n = $('#ctNombre').value.replace(/\s+/g,' ').trim();
+  if(!n){ $('#ctErr').textContent = 'Escribe el nombre de la categoría.'; return; }
+  if(n.length>30){ $('#ctErr').textContent = 'El nombre es muy largo (máximo 30 letras).'; return; }
+  const igual = todasCats(ctTipo).find(c=>sinTildes(c.n)===sinTildes(n));
+  if(igual && !igual.oculta){ $('#ctErr').textContent = 'Ya existe «'+igual.n+'».'; return; }
+  let id;
+  if(igual){ id = igual.id; cambiarCat(id, {oculta:false}); toast('«'+igual.n+'» volvió a la lista'); }
+  else {
+    if(todasCats(ctTipo).filter(c=>!c.base).length>=30){ $('#ctErr').textContent = 'Ya hay muchas categorías propias. Quita alguna que no usen.'; return; }
+    id = 'c-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);   // corto: las versiones anteriores guardan hasta 30 letras
+    E.cats[id] = {id, tipo:ctTipo, n:n.charAt(0).toUpperCase()+n.slice(1), c:ctColor, oculta:false, creado:ahora(), mod:ahora()};
+    guardar(); render(); toast('Categoría «'+E.cats[id].n+'» agregada');
+  }
+  $('#ctNombre').value = ''; $('#ctErr').textContent = '';
+  if(ctDesdeForm && !$('#veloMov').hidden){
+    if(ctTipo!==fTipo) setTipo(ctTipo);
+    fCat = id; pintarCats(); $('#veloCats').hidden = true; return;
+  }
+  const usados = new Set(todasCats(ctTipo).map(c=>c.c));
+  ctColor = COLORES.find(c=>!usados.has(c)) || ctColor;
+  pintarCategorias();
+}
+$('#ctAgregar').onclick = agregarCategoria;
+$('#ctNombre').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); agregarCategoria(); } });
+$('#ctListo').onclick = ()=>$('#veloCats').hidden = true;
+
 // ---------- Ajustes ----------
 let aYo=0;
 function abrirAjustes(){
@@ -948,7 +1057,7 @@ function abrirAjustes(){
   $('#aMes').value = E.config.baseMes || ym(new Date());
   $('#aN1').value = nombre(0); $('#aN2').value = nombre(1);
   const tp = E.config.topes || {};
-  $('#aTopes').innerHTML = CATS.gasto.map(c=>'<label class="tope" for="tope-'+c.id+'"><span>'+esc(c.n)+'</span><input type="text" inputmode="decimal" id="tope-'+c.id+'" data-tope="'+c.id+'" placeholder="Sin tope" value="'+(tp[c.id]?montoTexto(tp[c.id]):'')+'"></label>').join('');
+  $('#aTopes').innerHTML = catsDe('gasto').map(c=>'<label class="tope" for="tope-'+c.id+'"><span>'+esc(c.n)+'</span><input type="text" inputmode="decimal" id="tope-'+c.id+'" data-tope="'+c.id+'" placeholder="Sin tope" value="'+(tp[c.id]?montoTexto(tp[c.id]):'')+'"></label>').join('');
   aYo = E.yo||0;
   const pint = ()=>pintarSeg($('#aYo'), [$('#aN1').value||'Persona 1',$('#aN2').value||'Persona 2'], aYo, i=>{aYo=i;pint();});
   pint();
@@ -960,6 +1069,7 @@ function abrirAjustes(){
 }
 $('#btnAjustes').onclick=abrirAjustes;
 $('#aFijos').onclick = ()=>{ $('#veloAj').hidden = true; abrirEditorFijos(); };
+$('#aCats').onclick = ()=>{ $('#veloAj').hidden = true; abrirCategorias('gasto', false); };
 $('#aVoz').addEventListener('change', ()=>{ E.voz = $('#aVoz').checked; guardar(); aplicarVoz(); toast(E.voz ? 'Micrófono activado' : 'Micrófono desactivado'); });
 $('#aCancelar').onclick=()=>$('#veloAj').hidden=true;
 $('#veloAj').addEventListener('click', e=>{ if(e.target.id==='veloAj') $('#veloAj').hidden=true; });
@@ -1462,10 +1572,23 @@ function escuchar(intentoLang){
   try{ rec.start(); oyendo = true; vEstado('Escuchando… habla ahora', true); }
   catch(e){ vEstado('No se pudo iniciar el micrófono. Escribe o dicta con el teclado.', false); }
 }
+// Si dicen el nombre de una categoría propia («mascotas 10»), gana esa; si la que entendió está quitada, va a «Otros»
+function catPorVoz(texto, tipo, cat){
+  const t = ' '+sinTildes(texto).replace(/[^a-z0-9ñ]+/g,' ')+' ';
+  for(const c of catsDe(tipo).filter(c=>!c.base)){
+    const n = sinTildes(c.n).replace(/[^a-z0-9ñ]+/g,' ').trim();
+    if(!n) continue;
+    if(t.includes(' '+n+' ')) return c.id;
+    const pal = n.split(' ').filter(w=>w.length>=4);
+    if(pal.length && pal.every(w=>new RegExp(' '+w+'(es|s)? ').test(t))) return c.id;
+  }
+  return catsDe(tipo).some(c=>c.id===cat) ? cat : OTROS[tipo];
+}
 function entender(){
   const texto = $('#vTexto').value.trim();
   if(!texto){ vEstado('Primero di o escribe qué anotar.', false); return; }
   const r = self.CCVoz ? self.CCVoz.interpretar(texto, {tab:E.tab}) : null;
+  if(r && (r.tipo==='gasto' || r.tipo==='ingreso')) r.cat = catPorVoz(texto, r.tipo, r.cat);
   if(r && r.tipo==='gasto'){ const mf = buscarFijo(r.nota, r.cat); r.fijoId = mf ? mf.id : null; }
   vRes = r;
   const box = $('#vRes'); box.classList.toggle('pd', !!r && r.tipo==='pred');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F6E8C">
-<meta name="app-version" content="15">
+<meta name="app-version" content="16">
 <meta name="description" content="Gastos e ingresos de la casa, entre dos celulares">
 <title>Cuentas de la casa</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -318,6 +318,23 @@ button{cursor:pointer}
 .fc-m{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:.92rem;white-space:nowrap}
 .fc-m small{display:block;font-weight:700;font-size:.78rem;color:var(--accent)}
 .fc-fila.pagado .fc-m{color:var(--in)}
+/* Categorías */
+.chip.nueva{border-style:dashed;color:var(--accent)}
+.ct-lista{display:flex;flex-direction:column;gap:6px}
+#veloCats .hoja > *{flex-shrink:0}
+.ct-fila{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ct-fila i{width:12px;height:12px;border-radius:50%;flex:none}
+.ct-fila span{flex:1;font-weight:600;overflow-wrap:anywhere}
+.ct-fila small{color:var(--muted);font-size:.78rem}
+.ct-fila button{background:none;border:none;color:var(--out);font:inherit;font-weight:700;font-size:.86rem;padding:6px 2px;white-space:nowrap}
+.ct-fila button.seguro{background:var(--out);color:#fff;border-radius:8px;padding:6px 10px}
+.ct-fila.quitada span{color:var(--muted)}
+.ct-fila.quitada button{color:var(--accent)}
+.ct-nueva{border:1px dashed var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.ct-nueva .error:empty{display:none}
+.ct-colores{display:flex;flex-wrap:wrap;gap:8px}
+.ct-colores button{width:30px;height:30px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.ct-colores button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ink)}
 /* Anillos de tope (transporte y comida) dentro de la tarjeta de gastos fijos */
 .fc-anillos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}
 .fc-anillo{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 8px 10px;text-align:center;width:100%;font:inherit;color:var(--ink)}
@@ -596,6 +613,7 @@ button{cursor:pointer}
       <div class="seg" role="group" aria-label="Quién usa este celular" id="aYo"></div>
     </div>
     <button type="button" class="btn ghost" id="aFijos">Editar gastos fijos</button>
+    <button type="button" class="btn ghost" id="aCats">Categorías de gastos e ingresos</button>
     <details class="opc">
       <summary><span><span class="opc-k">Opcional</span><span class="opc-v">Topes de gasto al mes</span></span><svg class="flecha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></summary>
       <div class="dentro">
@@ -835,6 +853,28 @@ button{cursor:pointer}
   </form>
 </div>
 
+<!-- Categorías -->
+<div class="velo" id="veloCats" hidden>
+  <div class="hoja">
+    <h3>Categorías</h3>
+    <div class="seg" role="group" aria-label="Tipo de categoría" id="ctTipo"></div>
+    <div class="ct-nueva">
+      <div class="campo"><label for="ctNombre">Agregar una categoría</label>
+      <input type="text" id="ctNombre" maxlength="30" autocomplete="off"></div>
+      <div class="ct-colores" id="ctColores" role="group" aria-label="Color"></div>
+      <button type="button" class="btn" id="ctAgregar">+ Agregar</button>
+      <div class="error" id="ctErr" role="alert"></div>
+    </div>
+    <div class="ct-lista" id="ctLista"></div>
+    <p class="ayuda">Al quitar una categoría, lo que ya anotaron con ella no se borra: sigue con su nombre. Los cambios llegan al otro celular al enviar los datos.</p>
+    <details class="opc" id="ctQuitadas" hidden>
+      <summary><span><span class="opc-k">Quitadas</span><span class="opc-v">Ver las <b id="ctQuitadasN">0</b> que quitaron</span></span><svg class="flecha" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></summary>
+      <div class="dentro"><div class="ct-lista" id="ctQuitadasLista"></div></div>
+    </details>
+    <button type="button" class="btn ghost" id="ctListo">Listo</button>
+  </div>
+</div>
+
 <!-- Buscar -->
 <div class="velo" id="veloBuscar" hidden>
   <div class="hoja">
@@ -851,7 +891,7 @@ button{cursor:pointer}
 
 <div id="toast" hidden></div>
 
-<script src="voz.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="voz.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
