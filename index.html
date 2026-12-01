@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F6E8C">
-<meta name="app-version" content="14">
+<meta name="app-version" content="15">
 <meta name="description" content="Gastos e ingresos de la casa, entre dos celulares">
 <title>Cuentas de la casa</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -318,6 +318,18 @@ button{cursor:pointer}
 .fc-m{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:.92rem;white-space:nowrap}
 .fc-m small{display:block;font-weight:700;font-size:.78rem;color:var(--accent)}
 .fc-fila.pagado .fc-m{color:var(--in)}
+/* Anillos de tope (transporte y comida) dentro de la tarjeta de gastos fijos */
+.fc-anillos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}
+.fc-anillo{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 8px 10px;text-align:center;width:100%;font:inherit;color:var(--ink)}
+.fc-anillo svg{width:92px;height:92px}
+.fc-anillo .fondo{stroke:var(--line)}
+.fc-anillo .pct{fill:var(--ink);font-family:var(--font-body);font-weight:800;font-size:16px}
+.fc-anillo .pct-s{fill:var(--muted);font-family:var(--font-body);font-weight:600;font-size:8.5px}
+.fa-n{font-weight:700;font-size:.9rem;line-height:1.2}
+.fa-m{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.fa-q{font-size:.82rem;font-weight:700;font-variant-numeric:tabular-nums}
+.fa-q.ok{color:var(--in)} .fa-q.warn{color:var(--warn)} .fa-q.mal{color:var(--out)}
+.fc-anillo.sin .fa-m{color:var(--accent);font-weight:700}
 .fx-lista{display:flex;flex-direction:column;gap:10px}
 .fx{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg)}
 .fx .full{grid-column:1/-1}
@@ -805,6 +817,24 @@ button{cursor:pointer}
   </form>
 </div>
 
+<!-- Tope de un anillo (transporte o comida) -->
+<div class="velo" id="veloTope" hidden>
+  <form class="hoja" id="formTope" autocomplete="off">
+    <h3 id="tpTit">Tope del mes</h3>
+    <p class="ayuda">Es lo máximo que quieren gastar en el mes. El círculo muestra cuánto ya gastaron y cuánto queda. Vale para todos los meses y viaja al otro celular al enviar los datos.</p>
+    <div class="campo">
+      <label for="tpMonto">Tope al mes ($)</label>
+      <input type="text" id="tpMonto" inputmode="decimal" placeholder="Sin tope">
+    </div>
+    <div class="error" id="tpErr" role="alert"></div>
+    <div class="botones">
+      <button type="button" class="btn ghost" id="tpQuitar">Quitar tope</button>
+      <button type="submit" class="btn">Guardar</button>
+    </div>
+    <button type="button" class="btn ghost" id="tpCancelar">Cancelar</button>
+  </form>
+</div>
+
 <!-- Buscar -->
 <div class="velo" id="veloBuscar" hidden>
   <div class="hoja">
@@ -821,7 +851,7 @@ button{cursor:pointer}
 
 <div id="toast" hidden></div>
 
-<script src="voz.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="voz.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

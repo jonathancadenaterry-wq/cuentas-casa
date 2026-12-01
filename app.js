@@ -9,7 +9,7 @@ const DIAS_L = ['domingo','lunes','martes','miércoles','jueves','viernes','sáb
 const fmt = new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
 const money = c => (c<0 ? '−' : '')+fmt.format(Math.abs(c||0)/100);
 const APP = 'cuentas-casa';
-const VERSION_APP = '14';
+const VERSION_APP = '15';
 const CLAVE = 'cuentas_casa_v1';
 
 const CATS = {
@@ -127,6 +127,12 @@ function cargar(){
     });
     if(!E.config.topes.comida) E.config.topes.comida = 14000;
     E.preset10 = true;
+  }
+  // Versión 15: topes con círculo — transporte $50 y comida de la casa $150 (si seguían en el valor de fábrica)
+  if(!E.preset14){
+    if(!E.config.topes.transporte) E.config.topes.transporte = 5000;
+    if(!E.config.topes.comida || E.config.topes.comida===14000) E.config.topes.comida = 15000;
+    E.preset14 = true;
   }
 }
 const PRESET_FIJOS = [
@@ -283,7 +289,7 @@ function renderFijos(){
   else falta = (pasado ? 'Quedaron sin anotar: ' : 'Faltan: ')+esc(faltan.map(x=>x.f.nombre).join(', '))+(totFalta ? ' · <b>'+money(totFalta)+'</b>' : '')+'.';
   box.innerHTML = '<summary><div class="fc-top"><h3>Gastos fijos de '+esc(mesN)+'</h3><span class="fc-cuenta">'+listos+' de '+unicos.length+' pagados <svg class="flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></span></div>'+
     '<div class="fc-prog"><i style="width:'+(unicos.length ? listos/unicos.length*100 : 0)+'%"></i></div>'+
-    '<div class="fc-falta">'+falta+'</div></summary>'+
+    '<div class="fc-falta">'+falta+'</div>'+htmlAnillos()+'</summary>'+
     '<div class="fc-lista">'+est.map(({f,e})=>{
       const det = [f.dia ? 'día '+f.dia : '', f.monto ? (f.varios ? 'aprox. '+money(f.monto)+' al mes' : 'aprox. '+money(f.monto)) : ''].filter(Boolean).join(' · ') || (f.varios ? 'Anota cada pago' : 'Sin monto aproximado');
       let der;
@@ -295,7 +301,61 @@ function renderFijos(){
   box.open = abierta;
   $('#fcEditar').onclick = abrirEditorFijos;
 }
+// Círculos de tope: cuánto ya se gastó del tope del mes y cuánto queda
+const ANILLOS = [['transporte','Transporte'], ['comida','Comida de la casa']];
+function htmlAnillos(){
+  const topes = E.config.topes || {};
+  const tot = gastosPorCat(mes);
+  return '<div class="fc-anillos">'+ANILLOS.map(([id,n])=>{
+    const tope = topes[id]||0, g = tot[id] ? tot[id].h : 0;
+    if(!tope) return '<button type="button" class="fc-anillo sin" data-anillo="'+id+'" aria-label="Poner tope de '+esc(n)+'">'+
+      svgAnillo(0,'var(--line)','—','sin tope')+'<span class="fa-n">'+esc(n)+'</span><span class="fa-m">Toca para poner tope</span></button>';
+    const r = g/tope, pct = Math.round(r*100);
+    let color='var(--in)', cls='ok', q='Quedan '+money(tope-g);
+    if(r>1){ color='var(--out)'; cls='mal'; q='Se pasaron por '+money(g-tope); }
+    else if(r>=0.8){ color='var(--warn)'; cls='warn'; }
+    return '<button type="button" class="fc-anillo" data-anillo="'+id+'" aria-label="'+esc(n)+': gastado '+money(g)+' de '+money(tope)+'. Toca para cambiar el tope">'+
+      svgAnillo(Math.min(r,1),color,pct+'%','gastado')+'<span class="fa-n">'+esc(n)+'</span>'+
+      '<span class="fa-m">'+money(g)+' de '+money(tope)+'</span><span class="fa-q '+cls+'">'+q+'</span></button>';
+  }).join('')+'</div>';
+}
+function svgAnillo(frac, color, txt, sub){
+  const circ = 2*Math.PI*30, largo = frac>0 ? Math.max(circ*frac, 2) : 0;
+  return '<svg viewBox="0 0 72 72" aria-hidden="true"><circle class="fondo" cx="36" cy="36" r="30" fill="none" stroke-width="8"/>'+
+    (largo ? '<circle cx="36" cy="36" r="30" fill="none" stroke="'+color+'" stroke-width="8" stroke-linecap="round" transform="rotate(-90 36 36)" stroke-dasharray="'+largo.toFixed(1)+' '+circ.toFixed(1)+'"/>' : '')+
+    '<text class="pct" x="36" y="38" text-anchor="middle">'+txt+'</text><text class="pct-s" x="36" y="49" text-anchor="middle">'+sub+'</text></svg>';
+}
+let topeId = null;
+function abrirTope(id){
+  topeId = id;
+  const n = (ANILLOS.find(a=>a[0]===id)||[id,id])[1], t = (E.config.topes||{})[id]||0;
+  $('#tpTit').textContent = 'Tope de '+n.toLowerCase();
+  $('#tpMonto').value = t ? montoTexto(t) : '';
+  $('#tpErr').textContent = '';
+  $('#veloTope').hidden = false;
+}
+function guardarTope(v){
+  const topes = Object.assign({}, E.config.topes||{});
+  if(v>0) topes[topeId] = v; else delete topes[topeId];
+  E.config = Object.assign({}, E.config, {topes, mod:ahora()});
+  if(!guardar()) return;
+  $('#veloTope').hidden = true; render();
+  toast(v>0 ? 'Tope guardado: '+money(v)+' al mes' : 'Tope quitado');
+}
+$('#tpCancelar').onclick = ()=>$('#veloTope').hidden = true;
+$('#veloTope').addEventListener('click', e=>{ if(e.target.id==='veloTope') $('#veloTope').hidden = true; });
+$('#tpQuitar').onclick = ()=>guardarTope(0);
+$('#formTope').addEventListener('submit', e=>{
+  e.preventDefault();
+  const t = $('#tpMonto').value.trim();
+  if(!t){ guardarTope(0); return; }
+  const v = parseMonto(t);
+  if(isNaN(v) || v<0){ $('#tpErr').textContent = 'Escribe el tope como número, por ejemplo 50.'; return; }
+  guardarTope(v);
+});
 $('#fijos').addEventListener('click', e=>{
+  const a = e.target.closest('[data-anillo]');
+  if(a){ e.preventDefault(); abrirTope(a.dataset.anillo); return; }
   const b = e.target.closest('[data-fijo]'); if(!b) return;
   const f = E.fijos[b.dataset.fijo]; if(!f) return;
   const est = estadoFijo(f, mes);
