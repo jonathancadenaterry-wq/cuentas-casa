@@ -32,6 +32,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // La app Despensa (carpeta despensa/) tiene su propio guardado: no tocarla aquí.
+  if (url.pathname.includes('/despensa/')) return;
   const nav = e.request.mode === 'navigate';
   e.respondWith((async () => {
     const c = await caches.open(VERSION);

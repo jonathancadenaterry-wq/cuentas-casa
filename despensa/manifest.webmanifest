@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Despensa de la casa",
+  "short_name": "Despensa",
+  "description": "Lo que hay en casa, antes de que se dañe: avisos de caducidad, lista de compras e informes.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7faf8",
+  "theme_color": "#1d6b50",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
